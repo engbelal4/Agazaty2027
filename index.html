@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>أجازات — متابعة الإجازات 2027</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: 'Cairo', sans-serif; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen transition-colors">
+  <div id="app" class="flex min-h-screen">
+    <!-- Sidebar -->
+    <aside class="no-print w-64 bg-slate-900 border-l border-slate-800 p-4 hidden md:flex flex-col gap-2">
+      <div class="flex items-center gap-3 px-2 py-3 border-b border-slate-800 mb-2">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-extrabold text-lg">أ</div>
+        <div>
+          <div class="font-bold text-base">أجازات</div>
+          <div class="text-xs text-slate-400">إصدار 2027 PWA</div>
+        </div>
+      </div>
+      <nav id="nav-desktop" class="flex flex-col gap-1"></nav>
+      <div class="mt-auto pt-4 border-t border-slate-800 flex flex-col gap-2">
+        <button onclick="exportJSON()" class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold flex items-center justify-center gap-2">
+          <i data-lucide="download" class="w-4 h-4"></i> تصدير نسخة JSON
+        </button>
+        <button onclick="sendBackupEmail()" class="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-2">
+          <i data-lucide="mail" class="w-4 h-4"></i> إرسال السجل بالبريد
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Topbar -->
+      <header class="no-print sticky top-0 z-30 bg-slate-900/90 backdrop-blur border-b border-slate-800 px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="openLeaveModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold flex items-center gap-1.5 shadow">
+            <i data-lucide="plus" class="w-4 h-4"></i> أجازة
+          </button>
+          <h1 id="page-title" class="text-lg sm:text-xl font-extrabold">أجازات</h1>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="install-btn" class="hidden px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">تثبيت التطبيق</button>
+          <button onclick="toggleTheme()" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700" title="تبديل الوضع">
+            <i data-lucide="sun-moon" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Mobile Nav -->
+      <div id="nav-mobile" class="no-print md:hidden flex overflow-x-auto gap-1 px-3 py-2 bg-slate-900 border-b border-slate-800 text-xs"></div>
+
+      <!-- Views -->
+      <main id="view-container" class="p-4 sm:p-6 max-w-7xl w-full mx-auto flex-1 space-y-6"></main>
+    </div>
+  </div>
+
+  <!-- Leave Modal -->
+  <div id="leave-modal" class="fixed inset-0 z-50 hidden bg-black/70 items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h2 class="font-bold text-base">إضافة / تعديل أجازة</h2>
+        <button onclick="closeLeaveModal()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="leave-form" class="space-y-3">
+        <input type="hidden" id="leave-id" />
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">نوع الأجازة</label>
+          <select id="leave-type" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm">
+            <option value="stage">إجازات مرحلة</option>
+            <option value="annual">إجازات اعتيادية</option>
+            <option value="casual">إجازات عارضة</option>
+            <option value="group">إجازات جماعية</option>
+            <option value="sick">إجازات مرضية</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">تاريخ البداية</label>
+            <input type="date" id="leave-start" required class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">تاريخ النهاية</label>
+            <input type="date" id="leave-end" required class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">ملاحظات / الأسباب (إجباري)</label>
+          <textarea id="leave-notes" required rows="2" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm" placeholder="اكتب السبب أو الملاحظات..."></textarea>
+        </div>
+        <div id="leave-error" class="text-rose-400 text-xs hidden"></div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeLeaveModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-sm">إلغاء</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'agazat_2027_state_v1';
+    const LEAVE_META = {
+      stage:  { label: 'إجازات مرحلة',  color: 'from-sky-600 to-cyan-700' },
+      annual: { label: 'إجازات اعتيادية', color: 'from-emerald-600 to-teal-700' },
+      casual: { label: 'إجازات عارضة',   color: 'from-amber-600 to-orange-700' },
+      group:  { label: 'إجازات جماعية',  color: 'from-violet-600 to-purple-700' },
+      sick:   { label: 'إجازات مرضية',   color: 'from-rose-600 to-pink-700' }
+    };
+
+    const DEFAULT_HOLIDAYS_2027 = [
+      { name: 'رأس السنة الميلادية', date: '2027-01-01', type: 'ميلادي' },
+      { name: 'عيد الميلاد المجيد', date: '2027-01-07', type: 'قبطي' },
+      { name: 'عيد الشرطة / ثورة 25 يناير', date: '2027-01-25', type: 'وطني' },
+      { name: 'عيد الفطر المبارك (1)', date: '2027-03-10', type: 'هجري' },
+      { name: 'عيد الفطر المبارك (2)', date: '2027-03-11', type: 'هجري' },
+      { name: 'عيد الفطر المبارك (3)', date: '2027-03-12', type: 'هجري' },
+      { name: 'عيد العمال', date: '2027-05-01', type: 'ميلادي' },
+      { name: 'عيد الأضحى المبارك (1)', date: '2027-05-17', type: 'هجري' },
+      { name: 'عيد الأضحى المبارك (2)', date: '2027-05-18', type: 'هجري' },
+      { name: 'عيد الأضحى المبارك (3)', date: '2027-05-19', type: 'هجري' },
+      { name: 'عيد الأضحى المبارك (4)', date: '2027-05-20', type: 'هجري' },
+      { name: 'رأس السنة الهجرية', date: '2027-06-07', type: 'هجري' },
+      { name: 'ثورة 30 يونيو', date: '2027-06-30', type: 'وطني' },
+      { name: 'ثورة 23 يوليو', date: '2027-07-23', type: 'وطني' },
+      { name: 'المولد النبوي الشريف', date: '2027-09-16', type: 'هجري' },
+      { name: 'عيد القوات المسلحة', date: '2027-10-06', type: 'وطني' }
+    ];
+
+    const DEFAULT_STATE = {
+      activeTab: 'dashboard',
+      balances: { stage: 10, annual: 21, casual: 7, group: 5, sickQuarter: 3 },
+      alertThreshold: 2,
+      backupEmail: '',
+      syncWebhookUrl: '',
+      lastSync: null,
+      leaves: [],
+      missions: [],
+      overtime: [],
+      permissions: [],
+      holidays: DEFAULT_HOLIDAYS_2027
+    };
+
+    let state = loadState();
+    let clockTimer = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function calcCalendarDays(startStr, endStr) {
+      const s = new Date(startStr + 'T00:00:00');
+      const e = new Date(endStr + 'T00:00:00');
+      if (isNaN(s) || isNaN(e) || e < s) return 0;
+      return Math.floor((e - s) / 86400000) + 1;
+    }
+
+    function getUsedByType(type) {
+      return state.leaves.filter(l => l.type === type).reduce((acc, l) => acc + l.days, 0);
+    }
+
+    function getRemainingByType(type) {
+      if (type === 'sick') {
+        return Math.max(0, Number(state.balances.sickQuarter || 0) - getUsedByType('sick'));
+      }
+      return Math.max(0, Number(state.balances[type] || 0) - getUsedByType(type));
+    }
+
+    function getNextHoliday() {
+      const today = new Date().toISOString().slice(0, 10);
+      const upcoming = [...state.holidays].sort((a, b) => a.date.localeCompare(b.date)).find(h => h.date >= today);
+      if (!upcoming) return null;
+      const diff = Math.ceil((new Date(upcoming.date + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000);
+      return { ...upcoming, daysLeft: diff };
+    }
+
+    function renderNav() {
+      const tabs = [
+        { id: 'dashboard', label: 'أجازات', icon: 'layout-dashboard' },
+        { id: 'leaves', label: 'الاجازات', icon: 'calendar-check' },
+        { id: 'missions', label: 'المأموريات', icon: 'briefcase' },
+        { id: 'overtime', label: 'الأعمال الإضافية', icon: 'clock' },
+        { id: 'permissions', label: 'تصاريح الخروج', icon: 'door-open' },
+        { id: 'holidays', label: 'العطلات 2027', icon: 'sparkles' },
+        { id: 'reports', label: 'التقارير والمزامنة', icon: 'file-spreadsheet' },
+        { id: 'settings', label: 'الإعدادات', icon: 'settings' }
+      ];
+      const html = tabs.map(t => `
+        <button onclick="switchTab('${t.id}')" class="px-3 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition ${
+          state.activeTab === t.id ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+        }">
+          <i data-lucide="${t.icon}" class="w-4 h-4"></i> ${t.label}
+        </button>
+      `).join('');
+      document.getElementById('nav-desktop').innerHTML = html;
+      document.getElementById('nav-mobile').innerHTML = html;
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      saveState();
+      render();
+    }
+
+    function render() {
+      renderNav();
+      const container = document.getElementById('view-container');
+      const titleEl = document.getElementById('page-title');
+
+      if (state.activeTab === 'dashboard') {
+        titleEl.textContent = 'أجازات';
+        container.innerHTML = renderDashboard();
+        startClock();
+      } else if (state.activeTab === 'leaves') {
+        titleEl.textContent = 'الاجازات';
+        container.innerHTML = renderLeaves();
+      } else if (state.activeTab === 'holidays') {
+        titleEl.textContent = 'العطلات الرسمية 2027';
+        container.innerHTML = renderHolidays();
+      } else if (state.activeTab === 'reports') {
+        titleEl.textContent = 'التقارير والمزامنة';
+        container.innerHTML = renderReports();
+      } else if (state.activeTab === 'settings') {
+        titleEl.textContent = 'الإعدادات';
+        container.innerHTML = renderSettings();
+      } else {
+        titleEl.textContent = state.activeTab === 'missions' ? 'المأموريات' : state.activeTab === 'overtime' ? 'الأعمال الإضافية' : 'تصاريح الخروج';
+        container.innerHTML = renderExtraModule(state.activeTab);
+      }
+      lucide.createIcons();
+    }
+
+    function renderDashboard() {
+      const nextH = getNextHoliday();
+      const now = new Date();
+      const hijri = new Intl.DateTimeFormat('ar-SA-u-ca-islamic', { day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+      const greg = new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+      const monthKey = now.toISOString().slice(0, 7);
+      const monthLeaves = state.leaves.filter(l => l.start.startsWith(monthKey)).reduce((a, b) => a + b.days, 0);
+      const totalOvertime = state.overtime.reduce((a, b) => a + Number(b.hours || 0), 0);
+
+      const cardsHtml = Object.entries(LEAVE_META).map(([key, meta]) => {
+        const total = key === 'sick' ? Number(state.balances.sickQuarter || 0) : Number(state.balances[key] || 0);
+        const rem = getRemainingByType(key);
+        const pct = total > 0 ? Math.min(100, Math.round(((total - rem) / total) * 100)) : 0;
+        const low = rem <= Number(state.alertThreshold || 2);
+        return `
+          <div class="rounded-2xl bg-gradient-to-br ${meta.color} p-4 text-white shadow">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm">${meta.label}</span>
+              ${low ? '<span class="text-[11px] bg-black/30 px-2 py-0.5 rounded-full">تنبيه رصيد</span>' : ''}
+            </div>
+            <div class="text-3xl font-extrabold mt-2">${rem} <span class="text-xs font-normal opacity-85">/ ${total} يوم</span></div>
+            <div class="w-full h-2 bg-black/25 rounded-full mt-3 overflow-hidden">
+              <div class="h-full bg-white/90" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+            <div class="text-xs text-slate-400">الساعة الرقمية (12 ساعة)</div>
+            <div id="live-clock" class="text-3xl font-extrabold text-emerald-400 mt-1">--:--:--</div>
+          </div>
+          <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+            <div class="text-xs text-slate-400">التاريخ الميلادي والهجري</div>
+            <div class="text-sm font-bold mt-1">${greg}</div>
+            <div class="text-xs text-amber-400 mt-0.5">${hijri}</div>
+          </div>
+          <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+            <div class="text-xs text-slate-400">العطلة الرسمية القادمة</div>
+            ${nextH
+              ? `<div class="text-sm font-bold mt-1">${nextH.name}</div><div class="text-xs text-sky-400 mt-0.5">بعد ${nextH.daysLeft} يوم (${nextH.date})</div>`
+              : '<div class="text-sm mt-1">لا توجد عطلات قادمة في 2027</div>'}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">${cardsHtml}</div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+            <div class="text-xs text-slate-400">أجازات الشهر الحالي</div>
+            <div class="text-2xl font-extrabold mt-1">${monthLeaves} يوم</div>
+          </div>
+          <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+            <div class="text-xs text-slate-400">عدد المأموريات</div>
+            <div class="text-2xl font-extrabold mt-1">${state.missions.length}</div>
+          </div>
+          <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+            <div class="text-xs text-slate-400">ساعات الأعمال الإضافية</div>
+            <div class="text-2xl font-extrabold mt-1">${totalOvertime} ساعة</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLeaves() {
+      const rows = state.leaves.map(l => `
+        <tr class="border-b border-slate-800">
+          <td class="py-2.5 px-3">${LEAVE_META[l.type]?.label || l.type}</td>
+          <td class="py-2.5 px-3">${l.start}</td>
+          <td class="py-2.5 px-3">${l.end}</td>
+          <td class="py-2.5 px-3 font-bold text-emerald-400">${l.days}</td>
+          <td class="py-2.5 px-3 text-slate-300">${l.notes}</td>
+          <td class="py-2.5 px-3 flex gap-2">
+            <button onclick="editLeave('${l.id}')" class="text-sky-400 hover:underline text-xs">تعديل</button>
+            <button onclick="deleteLeave('${l.id}')" class="text-rose-400 hover:underline text-xs">حذف</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="6" class="py-6 text-center text-slate-400">لا توجد أجازات مسجلة بعد</td></tr>';
+
+      return `
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 overflow-x-auto">
+          <table class="w-full text-sm text-right">
+            <thead class="bg-slate-800/70 text-slate-300 text-xs">
+              <tr>
+                <th class="py-3 px-3">النوع</th>
+                <th class="py-3 px-3">من</th>
+                <th class="py-3 px-3">إلى</th>
+                <th class="py-3 px-3">الأيام المخصومة</th>
+                <th class="py-3 px-3">الملاحظات</th>
+                <th class="py-3 px-3">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderExtraModule(kind) {
+      const list = state[kind] || [];
+      return `
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+          <form onsubmit="addExtraItem(event, '${kind}')" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <input type="date" required name="date" class="rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm" />
+            <input type="text" required name="detail" placeholder="${kind === 'missions' ? 'الوجهة والغرض' : kind === 'overtime' ? 'عدد الساعات + وصف' : 'من - إلى والسبب'}" class="rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm" />
+            <input type="text" required name="notes" placeholder="ملاحظات" class="rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm" />
+            <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm py-2">إضافة</button>
+          </form>
+          <ul class="divide-y divide-slate-800 text-sm">
+            ${list.map(item => `
+              <li class="py-3 flex items-center justify-between gap-3">
+                <div><span class="text-emerald-400 font-bold">${item.date}</span> — ${item.detail} <span class="text-slate-400">(${item.notes})</span></div>
+                <button onclick="deleteExtraItem('${kind}', '${item.id}')" class="text-rose-400 text-xs">حذف</button>
+              </li>
+            `).join('') || '<li class="py-4 text-slate-400">لا توجد سجلات</li>'}
+          </ul>
+        </div>
+      `;
+    }
+
+    function renderHolidays() {
+      return `
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+          ${state.holidays.map((h, i) => `
+            <div class="flex flex-wrap items-center justify-between gap-2 py-2 border-b border-slate-800 text-sm">
+              <div><span class="font-bold">${h.name}</span> <span class="text-xs text-amber-400">(${h.type})</span></div>
+              <input type="date" value="${h.date}" onchange="updateHolidayDate(${i}, this.value)" class="rounded-lg bg-slate-800 border border-slate-700 px-2.5 py-1 text-xs" />
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderReports() {
+      return `
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+          <h2 class="font-bold text-base">التصدير والمزامنة والنسخ الاحتياطي</h2>
+          <div class="flex flex-wrap gap-3">
+            <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-sm font-bold">طباعة / PDF</button>
+            <button onclick="exportJSON()" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-sm font-bold">تحميل JSON</button>
+            <button onclick="sendBackupEmail()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">إرسال السجل إلى البريد الإلكتروني</button>
+            <button onclick="syncWebhook()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold">مزامنة سحابية (Webhook)</button>
+          </div>
+          <div class="text-xs text-slate-400">آخر مزامنة: ${state.lastSync || 'لم تتم بعد'}</div>
+        </div>
+      `;
+    }
+
+    function renderSettings() {
+      return `
+        <form onsubmit="saveSettings(event)" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4 max-w-2xl">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div><label class="text-xs text-slate-400">إجازات مرحلة</label><input type="number" name="stage" value="${state.balances.stage}" class="w-full mt-1 rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm" /></div>
+            <div><label class="text-xs text-slate-400">إجازات اعتيادية</label><input type="number" name="annual" value="${state.balances.annual}" class="w-full mt-1 rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm" /></div>
+            <div><label class="text-xs text-slate-400">إجازات عارضة</label><input type="number" name="casual" value="${state.balances.casual}" class="w-full mt-1 rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm" /></div>
+            <div><label class="text-xs text-slate-400">إجازات جماعية</label><input type="number" name="group" value="${state.balances.group}" class="w-full mt-1 rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm" /></div>
+            <div><label class="text-xs text-slate-400">إجازات مرضية (رصيد الربع)</label><input type="number" name="sickQuarter" value="${state.balances.sickQuarter}" class="w-full mt-1 rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm" /></div>
+            <div><label class="text-xs text-slate-400">حد التنبيه (أيام)</label><input type="number" name="alertThreshold" value="${state.alertThreshold}" class="w-full mt-1 rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm" /></div>
+            <div><label class="text-xs text-slate-400">البريد الإلكتروني للنسخ الاحتياطي</label><input type="email" name="backupEmail" value="${state.backupEmail || ''}" class="w-full mt-1 rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm" /></div>
+            <div><label class="text-xs text-slate-400">رابط مزامنة سحابية (Webhook URL)</label><input type="url" name="syncWebhookUrl" value="${state.syncWebhookUrl || ''}" class="w-full mt-1 rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm" /></div>
+          </div>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">حفظ الإعدادات</button>
+        </form>
+      `;
+    }
+
+    function openLeaveModal(editId = null) {
+      const modal = document.getElementById('leave-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('leave-error').classList.add('hidden');
+      if (editId) {
+        const item = state.leaves.find(l => l.id === editId);
+        if (item) {
+          document.getElementById('leave-id').value = item.id;
+          document.getElementById('leave-type').value = item.type;
+          document.getElementById('leave-start').value = item.start;
+          document.getElementById('leave-end').value = item.end;
+          document.getElementById('leave-notes').value = item.notes;
+          return;
+        }
+      }
+      document.getElementById('leave-form').reset();
+      document.getElementById('leave-id').value = '';
+    }
+
+    function closeLeaveModal() {
+      const modal = document.getElementById('leave-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('leave-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('leave-id').value;
+      const type = document.getElementById('leave-type').value;
+      const start = document.getElementById('leave-start').value;
+      const end = document.getElementById('leave-end').value;
+      const notes = document.getElementById('leave-notes').value.trim();
+      const days = calcCalendarDays(start, end);
+      const errEl = document.getElementById('leave-error');
+
+      if (!notes) { errEl.textContent = 'حقل الملاحظات إجباري'; errEl.classList.remove('hidden'); return; }
+      if (days <= 0) { errEl.textContent = 'تاريخ النهاية يجب أن يكون بعد أو مساويًا لتاريخ البداية'; errEl.classList.remove('hidden'); return; }
+
+      const existing = id ? state.leaves.find(l => l.id === id) : null;
+      const refunded = (existing && existing.type === type) ? existing.days : 0;
+      const available = getRemainingByType(type) + refunded;
+      if (days > available) {
+        errEl.textContent = `الرصيد غير كافٍ (المتاح: ${available} يوم)`;
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      if (existing) {
+        Object.assign(existing, { type, start, end, days, notes });
+      } else {
+        state.leaves.unshift({ id: crypto.randomUUID(), type, start, end, days, notes });
+      }
+      saveState();
+      closeLeaveModal();
+      render();
+    });
+
+    function editLeave(id) { openLeaveModal(id); }
+    function deleteLeave(id) {
+      state.leaves = state.leaves.filter(l => l.id !== id);
+      saveState();
+      render();
+    }
+
+    function addExtraItem(e, kind) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const item = { id: crypto.randomUUID(), date: fd.get('date'), detail: fd.get('detail'), notes: fd.get('notes') };
+      if (kind === 'overtime') {
+        const m = String(item.detail).match(/[\d.]+/);
+        item.hours = m ? parseFloat(m[0]) : 1;
+      }
+      state[kind].unshift(item);
+      saveState();
+      render();
+    }
+
+    function deleteExtraItem(kind, id) {
+      state[kind] = state[kind].filter(x => x.id !== id);
+      saveState();
+      render();
+    }
+
+    function updateHolidayDate(index, value) {
+      state.holidays[index].date = value;
+      saveState();
+    }
+
+    function saveSettings(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      state.balances = {
+        stage: Number(fd.get('stage')),
+        annual: Number(fd.get('annual')),
+        casual: Number(fd.get('casual')),
+        group: Number(fd.get('group')),
+        sickQuarter: Number(fd.get('sickQuarter'))
+      };
+      state.alertThreshold = Number(fd.get('alertThreshold'));
+      state.backupEmail = fd.get('backupEmail');
+      state.syncWebhookUrl = fd.get('syncWebhookUrl');
+      saveState();
+      alert('تم حفظ الإعدادات بنجاح');
+      render();
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `agazat-2027-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    }
+
+    function sendBackupEmail() {
+      const to = state.backupEmail || '';
+      const summary = encodeURIComponent(JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        leavesCount: state.leaves.length,
+        missionsCount: state.missions.length,
+        overtimeCount: state.overtime.length,
+        leaves: state.leaves
+      }, null, 2).slice(0, 1500));
+      const subject = encodeURIComponent('سجل تطبيق أجازات 2027');
+      window.location.href = `mailto:${encodeURIComponent(to)}?subject=${subject}&body=${summary}`;
+    }
+
+    async function syncWebhook() {
+      if (!state.syncWebhookUrl) {
+        alert('أدخل رابط Webhook في الإعدادات أولاً، أو استخدم تصدير JSON وإرساله بالبريد.');
+        return;
+      }
+      try {
+        await fetch(state.syncWebhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(state)
+        });
+        state.lastSync = new Date().toLocaleString('ar-EG');
+        saveState();
+        render();
+        alert('تمت المزامنة السحابية بنجاح');
+      } catch {
+        alert('تعذر الاتصال بالرابط السحابي (تحقق من CORS أو الرابط).');
+      }
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+    }
+
+    function startClock() {
+      if (clockTimer) clearInterval(clockTimer);
+      const tick = () => {
+        const el = document.getElementById('live-clock');
+        if (!el) return;
+        el.textContent = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+      };
+      tick();
+      clockTimer = setInterval(tick, 1000);
+    }
+
+    // PWA install prompt & SW
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const btn = document.getElementById('install-btn');
+      btn.classList.remove('hidden');
+      btn.onclick = async () => {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        btn.classList.add('hidden');
+      };
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
